@@ -166,22 +166,23 @@ fn map_entry(entry: feed_rs::model::Entry, source_slug: &str) -> RssEntry {
         title: entry.title.map(|t| t.content),
         summary: entry.summary.map(|t| t.content),
         link: entry.links.first().map(|l| l.href.clone()),
-        published_at: entry.published.and_then(chrono_to_time),
-        updated_at: entry.updated.and_then(chrono_to_time),
+        published_at: entry
+            .published
+            .and_then(|dt| unix_nanos_to_time(dt.timestamp().as_nanosecond())),
+        updated_at: entry
+            .updated
+            .and_then(|dt| unix_nanos_to_time(dt.timestamp().as_nanosecond())),
     }
 }
 
-/// Convert `chrono::DateTime<Utc>` to `time::OffsetDateTime` via unix timestamp.
+/// Convert a unix timestamp in nanoseconds to `time::OffsetDateTime`.
 ///
-/// Nanosecond precision is preserved when the timestamp is in range.
+/// feed-rs 3 은 날짜를 jiff 타입으로 돌려준다 (2.x 는 chrono). jiff 를 직접
+/// 의존성으로 두지 않도록 `timestamp().as_nanosecond()` 의 원시 값만 받는다.
 /// Returns `None` only if the timestamp is outside `time`'s supported range
 /// (extremely unlikely for status feed dates).
-fn chrono_to_time(dt: chrono::DateTime<chrono::Utc>) -> Option<OffsetDateTime> {
-    let secs = dt.timestamp();
-    let nanos = dt.timestamp_subsec_nanos();
-    OffsetDateTime::from_unix_timestamp(secs)
-        .ok()
-        .map(|odt| odt + time::Duration::nanoseconds(nanos as i64))
+fn unix_nanos_to_time(nanos: i128) -> Option<OffsetDateTime> {
+    OffsetDateTime::from_unix_timestamp_nanos(nanos).ok()
 }
 
 // ---------------------------------------------------------------------------
@@ -335,19 +336,18 @@ mod tests {
     }
 
     // ------------------------------------------------------------------
-    // Unit test 6: chrono → time conversion round-trips to second accuracy
+    // Unit test 6: unix nanos → time conversion keeps sub-second precision
     // ------------------------------------------------------------------
 
     #[test]
-    fn test_chrono_to_time_conversion() {
-        use chrono::TimeZone;
+    fn test_unix_nanos_to_time_conversion() {
+        // 2026-04-21T10:30:00.123456789Z
+        let secs: i128 = 1776767400;
+        let odt = unix_nanos_to_time(secs * 1_000_000_000 + 123_456_789)
+            .expect("conversion must succeed");
 
-        let chrono_dt = chrono::Utc
-            .with_ymd_and_hms(2026, 4, 21, 10, 30, 0)
-            .unwrap();
-        let odt = chrono_to_time(chrono_dt).expect("conversion must succeed");
-
-        assert_eq!(odt.unix_timestamp(), chrono_dt.timestamp());
+        assert_eq!(odt.unix_timestamp() as i128, secs);
+        assert_eq!(odt.nanosecond(), 123_456_789);
         assert_eq!(odt.year(), 2026);
         assert_eq!(odt.month() as u8, 4);
         assert_eq!(odt.day(), 21);

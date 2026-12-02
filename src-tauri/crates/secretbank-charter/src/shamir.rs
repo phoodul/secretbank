@@ -483,4 +483,28 @@ mod tests {
             );
         }
     }
+
+    /// Known-answer test — blahaj 0.6.0 이 실제로 발급한 share (2026-12-02 생성).
+    ///
+    /// 사용자가 이미 인쇄해 보관 중인 share 는 Shamir 라이브러리를 올린 뒤에도
+    /// 반드시 복구돼야 한다. round-trip 테스트는 split·combine 이 같은 버전이라
+    /// wire 포맷이나 GF(2⁸) 연산이 바뀌어도 통과하므로, 고정 벡터로 따로 잠근다.
+    #[test]
+    fn known_answer_shares_from_blahaj_0_6_still_recover() {
+        let expected = [0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99];
+        let shares: Vec<ShamirShare> = [
+            "Share 1 of 3: TINKLING RECLINER DIVISION WHENEVER RICHLY LAGOON ABNORMAL - 7107",
+            "Share 2 of 3: GNARLY AMAZINGLY WAFER BREECHING TREAT AWARD ABREAST - 6063",
+            "Share 3 of 3: YEARLING MAROON EMBER FONDLY JAUNDICE FOLIC ABSOLUTE - 8275",
+        ]
+        .iter()
+        .map(|s| ShamirShare::parse(s).expect("fixed share must parse"))
+        .collect();
+
+        for (a, b) in [(0, 1), (0, 2), (1, 2)] {
+            let recovered = shamir_combine(&[shares[a].clone(), shares[b].clone()])
+                .expect("any 2 of 3 must recover");
+            assert_eq!(recovered.as_bytes(), &expected, "pair ({a}, {b})");
+        }
+    }
 }
