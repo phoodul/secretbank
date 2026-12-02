@@ -2,6 +2,13 @@
 
 ## Last Checkpoint
 
+- **Time:** 2026-12-02 (resume) — **12월 월간 Dependabot 배치 정리.** 12/1 배치 PR 12건 중 7건 auto-merge, 잔류 5건 + minimatch 알림 2건을 원인별로 분리.
+  - minimatch(#220 · #225): transitive 라 Dependabot 불가 → `typescript-eslint` ^8.74.0 직접 bump(minimatch 11.0.10). override 추가 없음.
+  - red PR 의 실체: #178 relay = rate limit 분 경계 flaky / #176 actions = blast-radius 테스트의 effect 순서 flaky(둘 다 재현·반증 후 결정적으로 수정) / #167 cargo-major = feed-rs 3 의 chrono → jiff(실제 breaking, 채택).
+  - cargo-major 채택: feed-rs 3.1 · blahaj 0.7 · regex 1.13.2, `chrono` 직접 의존성 제거, **Shamir share 고정 벡터(KAT) 테스트 신설**(0.6 발급 share 가 0.7 에서 복구됨), jiff 1.0.3 고정(1.1.0 은 당일 배포).
+  - 검증: lint 0 err · typecheck · vitest 661 · relay 71 · clippy(CI 명령) 0 · Rust test 839/0. 결정: `docs/project-decisions.md` 2026-12-02.
+  - **상태:** 로컬 커밋 완료, **push 대기(사용자 승인)**. 미결 = #179 npm-major 7종 · #156 jetbrains gradle(둘 다 정책상 사람 검토).
+  - **다음 세션 후보:** ① #179 실화면 검증(그래프 뷰 · motion) 후 머지/ignore 결정 ② pre19 installer dogfooding ③ M24 3-A-6.
 - **Time:** 2026-10-30 (resume) — **Dependabot 보안 알림 17건 해소** (undici 7.30.1 override 3곳 · vitest 4.1.12 · zip 9 via tauri-plugin-updater 2.14.1 + tauri 2.12.5). 10/29 `Dependabot Updates` 실패 8건은 전부 A 유형(transitive) — **pnpm 11 전환 효과 실측 1회 통과(B 유형 0건)**.
   - 검증: relay 661 · proxy 14 · clippy(CI 명령) 0 · Rust test 838/0. 부수 효과: phf 0.8 · rand 0.7.3(6/14 dismiss 건) lock 에서 제거.
   - **push `33c2087` 실측(사용자 승인):** 보안 알림 **17 → 0**, check-runs 전 잡 success(필수 6 + CodeQL + Extension + Deploy Relay). E2E Chromium MV3 failure 는 8/2 이후 상시 mute 항목. `Dependabot Updates` 는 열린 알림 0 이라 새 run 없음.

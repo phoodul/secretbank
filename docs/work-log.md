@@ -1,5 +1,46 @@
 # Work Log
 
+## 2026-12-02 — 12월 월간 Dependabot 배치 정리 (minimatch 알림 2건 · red PR 4건 원인 분리)
+
+### 배경
+사용자: "dependabot 이 다량 왔어". 실체: 12/1 22:22~22:51 UTC 월간 배치로 PR 12건 생성 → 7건 auto-merge(#168~#181 중),
+5건 잔류 + `Dependabot Updates` 실패 run 3건(전부 minimatch) + 보안 알림 2건 open. 로컬 main 은 10 커밋 뒤처져 있었다(ff pull).
+
+### 잔류 항목별 원인 (전부 서로 다른 원인)
+| 대상 | 증상 | 실제 원인 | 처리 |
+| :-- | :-- | :-- | :-- |
+| 알림 #220 · #225 minimatch (medium, dev) | `security_update_not_possible` | transitive(typescript-estree → minimatch 10.2.6) | `typescript-eslint` ^8.74.0 → minimatch 11.0.10 |
+| #178 relay-minor-patch | EE Relay `expected 200 to be 429` | **flaky** — rate limit fixed window 가 분 경계(22:26:00)를 넘김 | 테스트에서 `Date.now` 고정 |
+| #176 actions-minor-patch | Frontend vitest `expected '' to be 'primary'` | **flaky** — 마운트 effect 플러시 전 클릭 → `selectionClear()` 가 요청을 stale 처리 | `waitForGraphReady()`(effect 플러시 후 클릭) |
+| #167 cargo-major | Rust E0631 (`rss.rs`) | **실제 breaking** — feed-rs 3 날짜 타입 chrono → jiff | 변환 코드 수정 + chrono 제거 + blahaj KAT |
+| #179 npm-major (7종) | 필수 체크 전부 green | major = 정책상 수동 검토 | **미결 (사용자 결정)** |
+| #156 jetbrains gradle | 체크 green, 10/1 부터 열림 | gradle = CI 게이트 없음 → 정책상 수동 | **미결 (사용자 결정)** |
+
+- #176 · #179 의 `E2E Chromium MV3` failure 는 2026-05-10 부터 `continue-on-error` 로 mute 된 상시 실패(이번 변경 무관).
+- flaky 2건은 추측이 아니라 확인: relay 는 `Date.now` 를 호출마다 +60s 시키면 두 테스트가 같은 메시지로 실패(스파이가 워커 코드에
+  적용됨을 반증으로 확인), 프론트는 MutationObserver 콜백에서 즉시 클릭하는 임시 테스트로 동일 증상(1.04s timeout, status '')
+  재현 → `await act(async () => {})` 후 클릭하면 통과.
+
+### cargo-major 채택 내용
+- `feed-rs` 2.3.1 → 3.1.0: `entry.published/updated` 가 jiff 타입 → `timestamp().as_nanosecond()` → `OffsetDateTime::from_unix_timestamp_nanos`.
+  `chrono` 직접 의존성 제거(유일한 사용처). 변환 단위 테스트는 나노초 정밀도 검증으로 교체.
+- `blahaj` 0.6.0 → 0.7.0 (rand 0.10 계열): **bump 전에** 0.6 이 발급한 share 3장을 고정 벡터로 잠그는
+  `known_answer_shares_from_blahaj_0_6_still_recover` 추가 → 0.7 에서 3쌍 모두 복구 확인.
+- `regex` 1.13.0 → 1.13.2. 동반: uuid 1.29.3 · serde_json 1.0.154 · siphasher 1.0.4 · quick-xml 0.42 · mediatype 0.23.
+- jiff 는 1.0.3 / jiff-core 1.0.2 로 `--precise` 고정(1.1.0 은 12/2 당일 배포 — cooldown 기준 적용).
+
+### 검증
+루트 `pnpm lint` 0 errors(기존 warning 21) · `pnpm typecheck` · vitest **661/661** · relay typecheck + **71/71** ·
+`cargo fmt --check` · `cargo clippy --workspace --locked -- -D warnings`(CI 동일 명령) 0 · `cargo test --workspace --locked` **839 통과 / 0 실패**
+(838 + KAT 1). prettier 는 변경 파일만 확인(로컬 Windows 는 CRLF 체크아웃 탓에 `format:check` 전체가 기존에도 23파일 경고 — CI 는 LF 라 무관).
+
+### 남은 것
+- **push 대기(사용자 승인 필요).** push 후 확인: 보안 알림 2 → 0, #167 · #176 · #178 이 rebase 되어 green → auto-merge 또는 자동 close.
+- **사용자 결정 2건:** #179 npm-major(@hookform/resolvers 7 · @xyflow/react 13 · i18next 27 · react-i18next 18 · motion 14 ·
+  jest-dom 8 · jsdom 31 — 필수 체크는 green 이나 그래프 뷰·애니메이션은 jsdom 테스트가 xyflow 를 mock 해 실화면 미검증) /
+  #156 jetbrains gradle(게이트 없음, 플러그인은 원래 빌드 불가 백로그).
+- GITHUB_TOKEN 이 한 auto-merge 는 main push CI 를 트리거하지 않는다 — 11/1 이후 main 의 `CI` push run 이 없다(각 PR 의 체크로만 검증됨).
+
 ## 2026-10-30 — Dependabot 보안 알림 17건 해소 (undici 7.30.1 · zip 9 · @vitest/mocker 4.1.12)
 
 ### 배경

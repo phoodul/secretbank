@@ -3263,3 +3263,29 @@ zip 4.6.1 은 `tauri-plugin-updater 2.10.1` 이 `zip ^4` 로 잠가 Dependabot �
 - 운영 규칙(변경 없음): transitive 알림은 Dependabot 이 못 고치므로 `/resume-project` 세션에서 override / `cargo update --precise` 로
   수동 처리하고, 열린 알림을 0 으로 만들면 실패 run 도 멈춘다(2026-10-11 결정 2 · 2026-10-30 결정 2).
 - 메일 소음은 repo 가 아니라 계정 알림 설정에서 줄인다(2026-08-05 안내: Watch → Custom / Actions "failed only" / Dependabot alerts web only).
+
+## 2026-12-02 — 12월 월간 배치: red PR 4건의 원인은 **버전이 아니라 flaky 테스트 2건 + 실제 major 1건**
+
+12/1 월간 배치 12 PR 중 7건 auto-merge, 5건 잔류(#156 · #167 · #176 · #178 · #179) + 보안 알림 2건(minimatch).
+
+- 결정 1: **minimatch 알림(#220 · #225)은 override 가 아니라 `typescript-eslint` ^8.72.1 → ^8.74.0 직접 bump 로 해소한다.**
+  - 이유: 취약 사본은 `@typescript-eslint/typescript-estree` 가 끌어온 minimatch 10.2.6 하나뿐이고(eslint 쪽 3.1.5 는 범위 밖),
+    8.74.0 이 `minimatch ^11.0.1` 로 올렸다. 상위가 이미 고친 것을 override 로 덮으면 stale override 만 하나 더 쌓인다.
+  - Dependabot 이 못 고친 이유: 보안 잡은 minimatch 자체만 올리려 해 `latest-resolvable 3.1.5` 로 `security_update_not_possible`
+    (11/13 1회 + 12/1 3회 실패 run). 월간 그룹 PR 은 cooldown 때문에 8.74.0(11/23) 을 아직 집지 않았다.
+- 결정 2: **시간·스케줄 의존 테스트는 "재실행으로 통과"시키지 않고 결정적으로 고친다.**
+  - relay `sync.test.ts` rate limit: fixed window 가 wall-clock 분 단위라 101회 호출이 `…:00` 을 넘으면 429 대신 200.
+    #178 CI 가 22:25:58 → 22:26:00 을 넘으며 실패. → `Date.now` 를 테스트 동안 고정.
+  - 프론트 `DependencyGraph.blastRadius.test.tsx`: 노드가 DOM 에 뜬 직후(마운트 passive effect 플러시 전) 클릭하면
+    re-layout effect 의 `selectionClear()` 가 select 뒤에 돌아 요청이 stale 로 버려진다(재현 테스트로 확인). → effect 플러시 후 클릭.
+    제품 코드는 그대로 둔다(사람이 그 sub-frame 창에 클릭할 수 없고, 데이터 리로드 시 선택 해제는 의도된 동작).
+  - 이유: auto-merge 는 필수 체크 green 에만 걸리므로 flaky 1회가 PR 을 열린 채 남기고, 그게 "Dependabot 이 쌓인다"로 보인다.
+- 결정 3: **cargo-major(#167) 채택 — feed-rs 2 → 3.1, blahaj 0.6 → 0.7, regex 1.13.2.**
+  - feed-rs 3 은 날짜 타입이 chrono → jiff. `timestamp().as_nanosecond()` 원시 값만 받아 `time::OffsetDateTime` 으로 변환하고
+    **`chrono` 직접 의존성을 제거**(워크스페이스에서 유일한 사용처였다). jiff 는 직접 의존성으로 추가하지 않는다.
+  - blahaj(Shamir, Vault Charter 2-of-3)는 **0.6 이 발급한 share 고정 벡터 테스트**를 먼저 추가하고 0.7 에서 통과 확인 후 채택.
+    기존 round-trip 테스트는 split·combine 이 같은 버전이라 wire 포맷이 바뀌어도 통과하므로 호환성 증거가 못 된다.
+    **앞으로 Shamir/크립토 라이브러리 bump 는 이 KAT 통과가 채택 조건이다.**
+  - jiff 는 lock 에서 **1.0.3 / jiff-core 1.0.2 로 고정**(`cargo update --precise`). `cargo update` 가 고른 1.1.0 은 당일(12/2) 배포라
+    dependabot.yml cooldown(갓 배포된 버전 즉시 채택 금지)과 같은 기준을 수동 bump 에도 적용했다.
+- 영향: #167 · #176 · #178 은 main 반영 후 Dependabot 이 rebase/close 한다. **#179(npm-major 7종) · #156(gradle)은 정책상 사람 검토 대상이라 미결.**
