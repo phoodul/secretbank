@@ -14,7 +14,7 @@ import {
   env,
   waitOnExecutionContext,
 } from "cloudflare:test";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import type { Env } from "../src/env";
 import { mintAccessToken } from "../src/lib/jwt";
@@ -293,6 +293,14 @@ describe("/sync/snapshot — rate limit", () => {
     // (Miniflare 는 namespace 별 격리지만 windowId 겹침 가능)
     const list = await typedEnv.TOKEN_CACHE.list({ prefix: "ratelimit:sync:" });
     await Promise.all(list.keys.map((k) => typedEnv.TOKEN_CACHE.delete(k.name)));
+    // rate limit 은 wall-clock 분 단위 fixed window 다. 시계를 고정하지 않으면 101번의
+    // 호출이 분 경계(…:00)를 넘는 순간 카운터가 새 창으로 리셋되어 429 대신 200 이 나온다
+    // (2026-12-01 PR #178 CI 가 22:25:58→22:26:00 을 넘으며 실제로 실패).
+    vi.spyOn(Date, "now").mockReturnValue(Date.now());
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("429 after exceeding 100 req/min", async () => {

@@ -99,6 +99,21 @@ function renderPage() {
   );
 }
 
+/**
+ * 그래프가 그려진 뒤 마운트 직후의 passive effect 까지 끝나기를 기다린다.
+ *
+ * DependencyGraph 의 re-layout effect 는 실행될 때마다 selectionClear() 를 부른다.
+ * 노드가 DOM 에 나타난 직후(effect 플러시 전)에 클릭하면 select() 뒤에 그 effect 가
+ * 돌아 진행 중인 blast-radius 요청이 stale 로 버려지고 status 가 끝내 반영되지 않는다.
+ * waitFor 만으로는 이 순서가 보장되지 않아 CI 에서 간헐 실패했다 (2026-12-01 PR #176).
+ */
+async function waitForGraphReady() {
+  await waitFor(() => {
+    expect(screen.getByTestId("node-cred-1")).toBeInTheDocument();
+  });
+  await act(async () => {});
+}
+
 describe("DependencyGraph — blast radius (via GraphPage)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -113,9 +128,7 @@ describe("DependencyGraph — blast radius (via GraphPage)", () => {
 
     renderPage();
 
-    await waitFor(() => {
-      expect(screen.getByTestId("node-cred-1")).toBeInTheDocument();
-    });
+    await waitForGraphReady();
 
     act(() => {
       screen.getByTestId("node-cred-1").click();
@@ -131,9 +144,7 @@ describe("DependencyGraph — blast radius (via GraphPage)", () => {
 
     renderPage();
 
-    await waitFor(() => {
-      expect(screen.getByTestId("node-cred-1")).toBeInTheDocument();
-    });
+    await waitForGraphReady();
 
     act(() => {
       screen.getByTestId("node-cred-1").click();
@@ -169,9 +180,7 @@ describe("DependencyGraph — blast radius (via GraphPage)", () => {
 
     renderPage();
 
-    await waitFor(() => {
-      expect(screen.getByTestId("node-cred-1")).toBeInTheDocument();
-    });
+    await waitForGraphReady();
 
     // Click credential to activate blast radius
     act(() => {
