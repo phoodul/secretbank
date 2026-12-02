@@ -35,7 +35,10 @@
 (838 + KAT 1). prettier 는 변경 파일만 확인(로컬 Windows 는 CRLF 체크아웃 탓에 `format:check` 전체가 기존에도 23파일 경고 — CI 는 LF 라 무관).
 
 ### 남은 것
-- **push 대기(사용자 승인 필요).** push 후 확인: 보안 알림 2 → 0, #167 · #176 · #178 이 rebase 되어 green → auto-merge 또는 자동 close.
+- **push `7d29ca4` 실측(사용자 승인):** 보안 알림 **2 → 0**, check-runs 전 잡 success(필수 6 + CodeQL + Extension CI + Deploy Relay; E2E Chromium MV3 는 상시 mute).
+  #156 은 사용자 결정으로 squash 머지(`9abe34c`). #179 는 사용자 결정으로 열어둠(다음 세션 실화면 검증).
+- **#167 · #176 · #178 은 아직 예전 base 의 red 체크가 남아 있다.** `@dependabot rebase` 댓글은 세션 권한 분류기가 거부해 달지 않았다 —
+  사용자가 직접 댓글을 달거나 Dependabot 의 다음 자동 rebase 를 기다린다(#167 은 main 에 같은 변경이 들어가 rebase 시 자동 close 예상).
 - **사용자 결정 2건:** #179 npm-major(@hookform/resolvers 7 · @xyflow/react 13 · i18next 27 · react-i18next 18 · motion 14 ·
   jest-dom 8 · jsdom 31 — 필수 체크는 green 이나 그래프 뷰·애니메이션은 jsdom 테스트가 xyflow 를 mock 해 실화면 미검증) /
   #156 jetbrains gradle(게이트 없음, 플러그인은 원래 빌드 불가 백로그).
