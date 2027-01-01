@@ -1,6 +1,6 @@
 plugins {
     id("java")
-    id("org.jetbrains.kotlin.jvm") version "2.4.21"
+    id("org.jetbrains.kotlin.jvm") version "2.5.0"
     id("org.jetbrains.intellij.platform") version "2.20.1"
 }
 
@@ -33,7 +33,7 @@ dependencies {
         // 2.18 에서 제거됐다(코드 계측이 기본 동작으로 흡수). 2026-08-04 CI 로그:
         // "Unresolved reference 'instrumentationTools'". 제거만 하면 된다.
     }
-    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.0")
+    implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.23.1")
 
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
