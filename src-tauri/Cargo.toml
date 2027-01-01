@@ -94,7 +94,7 @@ serde_yaml = "0.9"
 
 # CLI (M18)
 clap = { version = "4", features = ["derive"] }
-rpassword = "7"
+rpassword = "8"
 directories = "6"
 arboard = "3"
 
