@@ -107,6 +107,14 @@ updates:
         versions: [">=10.0.0"]
       - dependency-name: "@eslint/js"
         versions: [">=10.0.0"]
+      # @xyflow/react 13 은 CI(typecheck · vitest 661 · E2E smoke)는 전부 통과하지만
+      # 그래프 화면이 시각적으로 달라진다 — 캔버스가 앱의 네이비 대신 불투명 회색이 되고,
+      # fitView 결과가 달라져 위·아래 노드가 영역 경계에 붙는다(전/후 스크린샷 비교).
+      # 버전 bump 가 아니라 테마 마이그레이션(colorMode · --xy-* 변수 · fitView padding)
+      # 작업이라 분리한다. 재검토 트리거: docs/task.md 백로그 "React Flow 13 테마
+      # 마이그레이션" 착수 시 이 항목 제거. (2027-01-02 실측)
+      - dependency-name: "@xyflow/react"
+        versions: [">=13.0.0"]
 
   # --- npm: EE Cloudflare Worker relay (독립 pnpm 프로젝트) ---
   #
