@@ -1048,6 +1048,12 @@ async fn cmd_add(
         eprintln!("error: password cannot be empty");
         std::process::exit(2);
     }
+    // rpassword 8 은 잘못된 UTF-8 입력을 에러 대신 U+FFFD 로 치환한다(7.x 는 InvalidData).
+    // 치환된 값을 그대로 저장하면 사용자가 입력한 것과 다른 비밀번호가 조용히 보관된다.
+    if password_value.contains('\u{FFFD}') {
+        eprintln!("error: password contains invalid UTF-8 input");
+        std::process::exit(2);
+    }
 
     // 3. URL → host 추출 + issuer 매칭
     let host: Option<String> = url.and_then(extract_host_from_url);
