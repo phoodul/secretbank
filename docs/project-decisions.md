@@ -3289,3 +3289,45 @@ zip 4.6.1 은 `tauri-plugin-updater 2.10.1` 이 `zip ^4` 로 잠가 Dependabot �
   - jiff 는 lock 에서 **1.0.3 / jiff-core 1.0.2 로 고정**(`cargo update --precise`). `cargo update` 가 고른 1.1.0 은 당일(12/2) 배포라
     dependabot.yml cooldown(갓 배포된 버전 즉시 채택 금지)과 같은 기준을 수동 bump 에도 적용했다.
 - 영향: #167 · #176 · #178 은 main 반영 후 Dependabot 이 rebase/close 한다. **#179(npm-major 7종) · #156(gradle)은 정책상 사람 검토 대상이라 미결.**
+
+## 2027-01-02 — 1월 배치: 보안 PR 이 굳는 원인은 **pnpm 24h release-age 검사** + major 3 그룹 정리
+
+사용자 "dependabot 문제가 다량으로 발견되었어". 실체: 열린 PR 6건(#184 · #187 · #190 · #192 · #193 · #194) + 보안 알림 16건,
+`Dependabot Updates` 실패 run 7건(1/1). 로컬 main 은 7 커밋 뒤처져 있었다(ff pull).
+
+- 결정 1: **보안 업데이트 PR 이 red 로 굳는 구조적 원인 = pnpm 11 의 `minimumReleaseAge` 기본값(1440분)** 이다.
+  - `pnpm install` 은 lockfile 의 모든 항목에 이 값을 재검사하고(공식 문서 "lockfile verification"), 24h 미만 항목이 있으면
+    `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` 으로 install 이 실패한다. 보안 PR 은 cooldown 이 없어 패치 직후 열리므로
+    생성 시점 CI 가 반드시 red 가 되고, 이후 재실행이 없어 그대로 남는다.
+    (#184 vite critical: rolldown 1.5.1 이 배포 12h · #187 minimatch: `@isaacs/nonrecursive-glob-match` 1.1.15 가 배포 46분.)
+  - **24h 격리는 유지한다.** `trustLockfile: true` 로 검사를 끄지 않는다 — 공개 저장소에서 외부 기여자가 lockfile 을
+    바꿀 수 있고, 갓 배포된 "패치"를 즉시 auto-merge 하는 것이 시크릿 매니저가 가장 피해야 할 경로다.
+  - 대신 **`.github/workflows/dependabot-rerun-stale.yml`** (매일 03:23 UTC): 열린 Dependabot PR 의 실패 run 중
+    `run_attempt == 1` 이고 실패 후 24h 가 지난 것만 `gh run rerun --failed` 1회. 권한은 `actions: write` 뿐,
+    머지는 여전히 필수 체크 + 기존 auto-merge 예약이 결정한다. 진짜 깨진 PR 은 1회 재시도 후 더 돌리지 않는다.
+  - `pnpm-workspace.yaml` 에 `minimumReleaseAge` 를 명시하지 않는 2026-10-11 결정은 그대로다(명시하면 Dependabot 이
+    trustLockfile 을 넘기지 않고, strict 기본값도 true 로 바뀐다).
+- 결정 2: **transitive 알림은 이번에도 수동**(2026-10-31 운영 규칙 그대로).
+  - vite ^8.3.7(lock 8.4.6) · minimatch 11.0.33(lock 갱신만) · `domutils@<4.1.0 → ^4.1.0`(wxt → linkedom → htmlparser2 10 이
+    ^3.2.2 로 잠금) · `js-yaml@<4.3.3`(기존 override 를 advisory 와 함께 올림) · ee 두 곳 `ws@<8.23.4`(miniflare exact 핀).
+  - **rsa(#226)는 dismiss(`not_used`)** — Cargo.lock 에만 있고 빌드되지 않는다. 유일한 dependent 가 `sqlx-mysql` 인데
+    sqlx 는 sqlite feature 만 켠다(`cargo tree --target all -i rsa` 결과 없음). sqlx 0.8 이 rsa ^0.9 로 잠가 올릴 수도 없다.
+    재검토 트리거: sqlx 0.9 채택(현재 tauri-plugin-sql 이 0.8 요구 — dependabot.yml ignore 와 같은 트리거).
+- 결정 3: **major 채택 — hono 5.0.5 · rpassword 8.0.0 · npm-major 8종.**
+  - hono 5(ESM only · 런타임 어댑터 분리): relay 는 `hono` · `hono/logger` 만 쓰고 tsconfig 가 ESNext/Bundler 라 코드 변경 없음.
+  - rpassword 8: `prompt_password()` 는 불변. 단 **잘못된 UTF-8 이 에러 → U+FFFD 치환으로 바뀌었다.** unlock 경로는 불일치로
+    실패하니 안전하지만, CLI 가 입력값을 *저장*하는 경로(`main.rs` password 추가)는 치환된 값이 조용히 보관되므로
+    U+FFFD 포함 입력을 거부하는 가드를 넣어 종전 fail-closed 를 유지한다.
+  - npm: fontsource inter/jetbrains-mono 6 · @hookform/resolvers 7 · i18next 27 · react-i18next 18 · motion 15 · jest-dom 8 · jsdom 31.
+  - **수동 bump 도 Dependabot cooldown 과 같은 기준으로 lock 을 고정한다**(2026-12-02 jiff 규칙의 npm 판). pnpm 은 `--precise` 가
+    없으므로 `pnpm add pkg@정확한버전` 후 package.json · lockfile 의 specifier 만 `^` 로 되돌리고 `--frozen-lockfile` 로 일치 확인.
+    (hono 는 5.0.7/5.0.8 이 cooldown 미경과라 5.0.5, npm 8종은 #194 가 고른 버전 그대로.)
+- 결정 4: **@xyflow/react 13 은 보류 — dependabot.yml ignore(`>=13.0.0`).**
+  - 이유: 필수 체크는 전부 green 이지만 전/후 스크린샷에서 그래프 캔버스가 앱 네이비 대신 불투명 회색이 되고 fitView 결과가
+    달라져 위·아래 노드가 영역 경계에 붙는다. 버전 bump 가 아니라 테마 마이그레이션 작업이다(`docs/task.md` 백로그).
+  - 이것이 2026-12-02 에 #179 를 "실화면 검증 후 결정"으로 남긴 항목의 결론이다. **UI 라이브러리 major 는 CI green 만으로
+    채택하지 않고 전/후 스크린샷을 비교한다.**
+- 결정 5: gradle #193(kotlin 2.5.0 · jackson-module-kotlin 2.23.1)은 #156 선례대로 수동 반영. 플러그인이 빌드 불가 상태라
+  빌드 검증은 없다(백로그 그대로).
+- 부수 관찰(미수정): 그래프 fitView 확대 비율이 같은 코드에서도 실행마다 1.08 ↔ 1.17 로 달라진다(노드 치수는 동일).
+  의존성과 무관한 기존 타이밍 편차 — React Flow 13 마이그레이션 때 함께 본다.

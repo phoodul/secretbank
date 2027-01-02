@@ -2582,6 +2582,17 @@ _문서 끝._
 
 ---
 
+## 백로그 — React Flow 13 테마 마이그레이션 (2027-01-02 신설)
+
+**상태: `@xyflow/react` 는 12.x 에 고정(dependabot.yml ignore `>=13.0.0`).** 13.1.0 은 typecheck · vitest · E2E smoke 를
+전부 통과하지만 그래프 화면이 달라진다(전/후 스크린샷 비교, `docs/project-decisions.md` 2027-01-02 결정 4).
+
+- [ ] 캔버스 배경: 13 은 불투명 회색 — 앱 네이비가 비치도록 `--xy-background-color` 등 `--xy-*` 변수를 디자인 토큰에 연결
+- [ ] `colorMode` 를 ThemeProvider(light/dark/system)와 연동 — 12 에서는 다크 앱에 흰색 Controls/MiniMap/엣지 라벨이 떠 있던 것도 함께 정리
+- [ ] `fitViewOptions.padding` 재조정 — 13 에서 위·아래 노드가 영역 경계에 붙는다
+- [ ] fitView 확대 비율이 실행마다 1.08 ↔ 1.17 로 흔들리는 기존 타이밍 편차 원인 확인(의존성 무관, 12 에서도 발생)
+- [ ] 전/후 스크린샷(light + dark) 비교 후 dependabot.yml 의 `@xyflow/react` ignore 제거
+
 ## 백로그 — jetbrains-plugin 빌드 복구 (2026-08-05 신설)
 
 **상태: main 의 `jetbrains-plugin` 은 현재 빌드되지 않는다.** M22 클로즈(2026-05) 이후

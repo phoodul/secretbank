@@ -2,6 +2,13 @@
 
 ## Last Checkpoint
 
+- **Time:** 2027-01-02 (resume) — **1월 Dependabot 배치 정리.** 열린 PR 6건 + 보안 알림 16건 + `Dependabot Updates` 실패 7건.
+  - **구조적 원인:** pnpm 11 `minimumReleaseAge` 기본 24h 가 lockfile 전 항목에 재검사됨 → cooldown 없는 보안 PR 은 생성 시점 CI 가 반드시 red, 재실행이 없어 굳음(#184 vite critical 16일). 격리는 유지하고 `dependabot-rerun-stale.yml`(24h 지난 첫 시도 실패 run 1회 재실행) 신설.
+  - 알림: vite 8.4.6 · minimatch 11.0.33 · domutils/js-yaml/ws override · rsa dismiss(`not_used`, 빌드 그래프에 없음).
+  - major: hono 5.0.5 · rpassword 8(U+FFFD 가드) · npm 8종 채택. **@xyflow/react 13 은 그래프 화면 회귀로 보류(ignore + 백로그).** gradle #193 수동 반영.
+  - 검증: vitest 661 · extension 650 · relay 71 · proxy 14 · Rust 839/0 · E2E smoke · 전/후 스크린샷 5 화면. 결정: `docs/project-decisions.md` 2027-01-02.
+  - **세션 종료 상태:** 로컬 main 커밋 완료, **push 대기(사용자 승인 필요)**. push 후 확인: 보안 알림 0 · check-runs · Dependabot 이 #184/#187/#190/#192/#193 자동 close, #194 가 xyflow 단독 PR 로 재생성되지 않는지(ignore).
+  - **다음 세션 후보:** ① React Flow 13 테마 마이그레이션(백로그) ② pre19 installer dogfooding(+ motion 15 unlock 전환 확인) ③ M24 3-A-6.
 - **Time:** 2026-12-02 (resume) — **12월 월간 Dependabot 배치 정리.** 12/1 배치 PR 12건 중 7건 auto-merge, 잔류 5건 + minimatch 알림 2건을 원인별로 분리.
   - minimatch(#220 · #225): transitive 라 Dependabot 불가 → `typescript-eslint` ^8.74.0 직접 bump(minimatch 11.0.10). override 추가 없음.
   - red PR 의 실체: #178 relay = rate limit 분 경계 flaky / #176 actions = blast-radius 테스트의 effect 순서 flaky(둘 다 재현·반증 후 결정적으로 수정) / #167 cargo-major = feed-rs 3 의 chrono → jiff(실제 breaking, 채택).

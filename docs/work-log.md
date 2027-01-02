@@ -1,5 +1,40 @@
 # Work Log
 
+## 2027-01-02 — 1월 Dependabot 배치 정리 (보안 알림 16건 · 열린 PR 6건 · 24h release-age 원인 제거)
+
+### 배경
+사용자: "dependabot 문제가 다량으로 발견되었어. 해결해줘". 실체: 1/1 22:07~22:17 UTC 월간 배치 + 12/17 · 12/23 · 12/30 · 1/1 공개 advisory.
+열린 PR 6건, 보안 알림 16건(critical 1 · high 7), `Dependabot Updates` 실패 run 7건(1/1). 로컬 main 은 7 커밋 뒤(ff pull).
+
+### 항목별 원인과 처리
+| 대상 | 증상 | 실제 원인 | 처리 |
+| :-- | :-- | :-- | :-- |
+| #184 vite 8.3.7 (critical #230) | 5개 잡 red, 16일 방치 | **pnpm 24h release-age 검사** — rolldown 1.5.1 이 배포 12h | vite ^8.3.7 직접 bump(lock 8.4.6) |
+| #187 minimatch (#243~245) | 5개 잡 red | 같은 검사 — nonrecursive-glob-match 1.1.15 배포 46분 | lock 갱신 11.0.33 |
+| 알림 #237~242 domutils | `security_update_not_possible` | htmlparser2 10 이 ^3.2.2 로 잠금(wxt → linkedom) | override `<4.1.0 → ^4.1.0` |
+| 알림 #257 js-yaml | 동일 | 기존 override 가 4.3.2 에서 stale | override 4.3.3 |
+| 알림 #250~255 ws (ee 2곳) | 동일 | miniflare 가 8.21.0 / 8.23.1 exact 핀 | override `<8.23.4 → ^8.23.4` |
+| 알림 #226 rsa | 동일(12월 3회 실패) | sqlx-mysql 경유, **빌드 그래프에 없음** | dismiss `not_used` |
+| #192 hono 5 · #190 rpassword 8 | 체크 green | major = 수동 검토 | 채택(rpassword 는 U+FFFD 가드 추가) |
+| #194 npm-major 9종 | 체크 green(E2E Chromium MV3 는 상시 mute) | major = 수동 검토 | 8종 채택, **@xyflow/react 13 보류(ignore)** |
+| #193 jetbrains gradle | 체크 green | CI 게이트 없음 | 수동 반영(빌드 검증 불가) |
+
+### 재발 방지
+- `.github/workflows/dependabot-rerun-stale.yml` 신설 — 실패 후 24h 지난 첫 시도 run 만 하루 1회 재실행. 선별 로직은 실제 저장소 상대로
+  dry-run 해 #184 · #187 의 run 6개만 정확히 골라내는 것을 확인.
+
+### 검증
+- 루트: frozen install · typecheck · lint(0 err) · vitest 661 · 프로덕션 build · E2E smoke 3.
+- extension: test 650 · typecheck · chromium/firefox build · web-ext smoke 34. shared 100.
+- ee: relay typecheck · 71 · wrangler dry-run, download-proxy 14. Rust: fmt · clippy(CI 명령) 0 · test 839/0.
+- 화면: lock · inventory · graph · settings · audit 전/후 스크린샷(브라우저 모드, tauri-mock). 8종 적용 후 동일, 그래프 노드 치수 동일.
+  xyflow 13 을 포함했을 때만 그래프 화면이 달라짐 → 보류 근거. 잠금 화면은 애니메이션 켠 상태로도 확인.
+- **미검증:** 실제 Tauri 바이너리에서의 unlock 전환 애니메이션(motion 15) — 다음 dogfooding 확인 항목.
+
+### 커밋
+- `4e0e198` 보안 알림 해소 · `f4694a4` hono 5 + rpassword 8 · `8dbc074` npm-major 8종 + xyflow ignore ·
+  `6a2591d` gradle · `4923e5d` rerun 워크플로.
+
 ## 2026-12-02 — 12월 월간 Dependabot 배치 정리 (minimatch 알림 2건 · red PR 4건 원인 분리)
 
 ### 배경
