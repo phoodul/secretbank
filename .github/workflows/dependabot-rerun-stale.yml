@@ -1,0 +1,52 @@
+name: Dependabot stale-check rerun
+
+# 열린 Dependabot PR 의 **실패한 지 24시간이 지난 첫 시도(run_attempt == 1)** 를 한 번만 재실행한다.
+#
+# 왜 필요한가 (2027-01-02 진단, docs/project-decisions.md):
+#  - pnpm 11 은 `minimumReleaseAge` 기본값(1440분 = 24h)을 `pnpm install` 때 lockfile 의
+#    모든 항목에 재검사한다. 배포 24시간 미만인 항목이 있으면
+#    `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` 으로 install 자체가 실패한다.
+#  - Dependabot **보안 업데이트 PR 은 cooldown 이 없어** 패치 배포 직후에 열린다. 그래서
+#    CI 가 생성 시점에 반드시 red 가 되고, 이후 아무도 재실행하지 않아 PR 이 그대로 굳는다.
+#    (#184 vite critical 수정이 16일, #187 minimatch 가 방치된 원인.)
+#  - 24h 격리 자체는 시크릿 매니저의 supply-chain 방어로 유지할 가치가 있다
+#    (`trustLockfile: true` 로 검사를 끄지 않는다). 격리 시간이 지난 뒤 다시 돌려 주기만 하면
+#    green → dependabot-auto-merge.yml 이 예약해 둔 auto-merge 가 진행된다.
+#
+# 안전장치:
+#  - run_attempt == 1 인 실패만 대상 → run 하나당 자동 재시도는 정확히 1회. 진짜로 깨진 PR 을
+#    매일 다시 돌리지 않는다.
+#  - 실패 후 24h 가 지난 run 만 대상 → release-age 격리가 끝난 뒤에만 재실행.
+#  - 머지·코드 변경 권한 없음(actions: write 만). 머지 여부는 여전히 필수 체크가 결정한다.
+
+on:
+  schedule:
+    - cron: "23 3 * * *" # 매일 03:23 UTC (12:23 KST)
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+jobs:
+  rerun:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rerun failed first attempts older than 24h on open Dependabot PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cutoff=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh pr list --author "app/dependabot" --state open --limit 100 \
+            --json number,headRefOid --jq '.[] | "\(.number) \(.headRefOid)"' |
+          while read -r pr sha; do
+            gh run list --commit "$sha" --status failure --limit 50 \
+              --json databaseId,attempt,updatedAt,workflowName \
+              --jq ".[] | select(.attempt == 1 and .updatedAt < \"$cutoff\") | \"\(.databaseId) \(.workflowName)\"" |
+            while read -r run name; do
+              echo "PR #$pr: rerun failed jobs of run $run ($name)"
+              gh run rerun "$run" --failed || echo "::warning::rerun of $run failed"
+            done
+          done
